@@ -29,6 +29,7 @@ export class FlightModel {
   }
 
   update(dt, c) {
+    this.touchdown = 0;   // set to the descent rate (m/s) on the frame the wheels touch down
     const f = _f.set(0, 0, 1).applyQuaternion(this.quat);
     const rw = _r.set(-1, 0, 0).applyQuaternion(this.quat);
     const upY = _u.set(0, 1, 0).applyQuaternion(this.quat).y;
@@ -107,6 +108,7 @@ export class FlightModel {
     const gy = this.groundAt(this.pos.x, this.pos.z);
     const contact = gy + (this.gearDown ? this.restHeight : this.belly);
     if (this.pos.y <= contact) {
+      if (!this.onGround) this.touchdown = Math.max(1, -this.vs);
       this.pos.y = contact; this.vy = 0; this.onGround = true;
       if (fwd.y < 0) { _q.setFromAxisAngle(X, Math.asin(fwd.y)); this.quat.multiply(_q); }   // nose can't dig in
     } else if (this.pos.y > contact + 0.2) this.onGround = false;

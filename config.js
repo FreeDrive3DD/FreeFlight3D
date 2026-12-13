@@ -2,7 +2,7 @@ export const GAME_NAME = 'FreeFlight3D';
 export const TAGLINE = 'The sky is yours.';
 
 export const NAME_RULES = { min: 2, max: 16, pattern: /^[A-Za-z0-9 _-]+$/ };
-export const STORAGE_KEYS = { pilotName: 'ff3d.pilotName' };
+export const STORAGE_KEYS = { pilotName: 'ff3d.pilotName', volume: 'ff3d.volume' };
 
 // Applied by core/Engine.js. Stage 9 will expose these in Settings.
 export const QUALITY_PRESETS = {

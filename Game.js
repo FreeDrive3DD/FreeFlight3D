@@ -15,8 +15,8 @@ const _v = new THREE.Vector3();
 
 /** Play mode: spawns the chosen aircraft on a runway and runs input, flight, terrain, camera and HUD each frame. */
 export class Game {
-  constructor(engine, menuScene, uiRoot, { onExit }) {
-    this.engine = engine; this.menu = menuScene; this.onExit = onExit;
+  constructor(engine, menuScene, uiRoot, { onExit, audio }) {
+    this.engine = engine; this.menu = menuScene; this.onExit = onExit; this.audio = audio;
     this.input = new Input();
     this.hud = new HUD(uiRoot);
     this.active = false;
@@ -53,12 +53,14 @@ export class Game {
     this.rig.snap(this.fm.quat);
     this.hud.show(captainName(name));
     this.input.attach();
+    this.audio.startFlight();
     this.active = true;
   }
 
   stop() {
     const { scene, camera } = this.engine;
     this.input.detach();
+    this.audio.stopFlight();
     this.hud.hide();
     scene.remove(this.model.group);
     this.model.dispose();
@@ -75,6 +77,7 @@ export class Game {
     if (i.consume('Escape')) { this.onExit(); return; }
     if (i.consume('KeyV')) this.rig.next();
     if (i.consume('KeyG')) this.env.nextWeather();
+    if (i.consume('KeyM')) this.audio.toggleMute();
     if (i.consume('KeyT')) this.env.skipTime(3);
 
     const q = i.held('KeyQ');
@@ -105,6 +108,10 @@ export class Game {
       const d = Math.hypot(fm.pos.x - a.x, fm.pos.z - a.z);
       this.airports[n].visible = d < 14000;
       if (d < best) { best = d; apt = a; }
+    });
+    this.audio.update(dt, {
+      throttle: fm.throttle, kt: fm.kt, onGround: fm.onGround, cockpit: this.rig.i === 1, rain: this.env.cur.rain,
+      gearDown: fm.gearDown, touchdown: fm.touchdown, warn: !fm.onGround && fm.alt < 120 && fm.vs < -12,
     });
     this.hud.update(fm, this.rig.name, apt.name, best, this.env.status);
   }

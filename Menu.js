@@ -21,6 +21,7 @@ const CONTROLS = [
   ['U', 'Takeoff and landing assist'],
   ['O', 'Landing gear'],
   ['V', 'Cycle camera'],
+  ['M', 'Mute sound'],
   ['T', 'Skip ahead 3 hours'],
   ['G', 'Change weather'],
   ['Esc', 'Back to menu'],
