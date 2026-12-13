@@ -2,7 +2,7 @@ export const GAME_NAME = 'FreeFlight3D';
 export const TAGLINE = 'The sky is yours.';
 
 export const NAME_RULES = { min: 2, max: 16, pattern: /^[A-Za-z0-9 _-]+$/ };
-export const STORAGE_KEYS = { pilotName: 'ff3d.pilotName', volume: 'ff3d.volume' };
+export const STORAGE_KEYS = { pilotName: 'ff3d.pilotName', volume: 'ff3d.volume', server: 'ff3d.server' };
 
 // Applied by core/Engine.js. Stage 9 will expose these in Settings.
 export const QUALITY_PRESETS = {
@@ -21,3 +21,6 @@ export const AIRPORTS = [
   { name: 'Pinewood Field', x: -14000, z: -9000, elev: 110, rot: 2.1 },
   { name: 'Metro International', x: 12000, z: 12000, elev: 24, rot: 0.3 },
 ];
+
+// Optional default multiplayer server (set VITE_SERVER_URL when building). Players can also type an address in the game.
+export const SERVER_URL = import.meta.env?.VITE_SERVER_URL ?? '';

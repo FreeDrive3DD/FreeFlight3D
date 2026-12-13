@@ -4,8 +4,8 @@ import { load, save } from '../utils/storage.js';
 
 // Items without a working screen yet are shown disabled and labelled, never as live buttons.
 const ITEMS = [
-  { go: 'name', label: 'Play' },
-  { go: 'multiplayer', label: 'Multiplayer', soon: 'Needs the multiplayer server, not built yet' },
+  { go: 'name', mode: 'solo', label: 'Play' },
+  { go: 'name', mode: 'mp', label: 'Multiplayer' },
   { go: 'settings', label: 'Settings', soon: 'Not built yet' },
   { go: 'controls', label: 'Controls' },
   { go: 'credits', label: 'Credits' },
@@ -21,6 +21,7 @@ const CONTROLS = [
   ['U', 'Takeoff and landing assist'],
   ['O', 'Landing gear'],
   ['V', 'Cycle camera'],
+  ['Enter', 'Chat (multiplayer)'],
   ['M', 'Mute sound'],
   ['T', 'Skip ahead 3 hours'],
   ['G', 'Change weather'],
@@ -31,6 +32,7 @@ export class Menu {
   constructor(root, { onStart }) {
     this.root = root;
     this.onStart = onStart;
+    this.mode = 'solo';
     root.innerHTML = `
       <main class="menu">
         <header>
@@ -42,7 +44,7 @@ export class Menu {
           <ul class="items">
             ${ITEMS.map(i => i.soon
               ? `<li><button class="item" data-go="${i.go}" aria-disabled="true">${i.label}<small>${i.soon}</small></button></li>`
-              : `<li><button class="item" data-go="${i.go}">${i.label}</button></li>`).join('')}
+              : `<li><button class="item" data-go="${i.go}" data-mode="${i.mode ?? ''}">${i.label}</button></li>`).join('')}
           </ul>
         </section>
 
@@ -90,7 +92,7 @@ export class Menu {
     this.form.addEventListener('submit', e => { e.preventDefault(); this.submitName(); });
     root.addEventListener('click', e => {
       const b = e.target.closest('[data-go]');
-      if (b && b.getAttribute('aria-disabled') !== 'true') this.show(b.dataset.go);
+      if (b && b.getAttribute('aria-disabled') !== 'true') { if (b.dataset.mode) this.mode = b.dataset.mode; this.show(b.dataset.go); }
     });
     window.addEventListener('keydown', e => { if (e.key === 'Escape' && !this.hidden) this.show('main'); });
 
@@ -119,7 +121,7 @@ export class Menu {
     const result = validateName(this.input.value);
     if (!result.ok) { this.error.textContent = result.error; return; }
     save(STORAGE_KEYS.pilotName, result.name);
-    this.onStart(result.name);
+    this.onStart(result.name, this.mode);
   }
 
   notify(title, body) {

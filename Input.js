@@ -6,6 +6,7 @@ export class Input {
     this.down = new Set();
     this.pressed = new Set();
     this.kd = e => {
+      if (e.target?.tagName === 'INPUT') return;   // typing in chat
       if (BLOCK.has(e.code)) e.preventDefault();
       if (!this.down.has(e.code)) this.pressed.add(e.code);
       this.down.add(e.code);

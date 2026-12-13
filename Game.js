@@ -6,6 +6,8 @@ import { CameraRig } from '../controls/CameraRig.js';
 import { createAirfield } from '../world/Airfield.js';
 import { Terrain } from '../world/Terrain.js';
 import { Environment } from '../environment/Environment.js';
+import { RemotePlayers } from '../multiplayer/RemotePlayers.js';
+import { Chat } from '../ui/Chat.js';
 import { groundAt } from '../world/WorldGen.js';
 import { HUD } from '../ui/HUD.js';
 import { AIRPORTS } from '../config.js';
@@ -16,13 +18,13 @@ const _v = new THREE.Vector3();
 /** Play mode: spawns the chosen aircraft on a runway and runs input, flight, terrain, camera and HUD each frame. */
 export class Game {
   constructor(engine, menuScene, uiRoot, { onExit, audio }) {
-    this.engine = engine; this.menu = menuScene; this.onExit = onExit; this.audio = audio;
+    this.engine = engine; this.menu = menuScene; this.onExit = onExit; this.audio = audio; this.ui = uiRoot;
     this.input = new Input();
     this.hud = new HUD(uiRoot);
     this.active = false;
   }
 
-  start({ aircraftId, name, airport = 0 }) {
+  start({ aircraftId, name, airport = 0, net = null, session = null }) {
     const { scene, camera } = this.engine;
     this.terrain ??= new Terrain(scene);
     this.airports ??= AIRPORTS.map(a => {
@@ -43,7 +45,10 @@ export class Game {
 
     // Spawn 1,400 m from the airport centre, at the runway end, facing along the runway.
     const a = AIRPORTS[airport];
-    const spawn = new THREE.Vector3(a.x + 1400 * Math.sin(a.rot), a.elev + this.model.restHeight, a.z + 1400 * Math.cos(a.rot));
+    // In multiplayer each player gets their own slot: two columns, spaced along the runway.
+    const slot = session?.slot ?? 0, lx = session ? (slot % 2 ? 15 : -15) : 0, lz = 1400 - (slot >> 1) * 120;
+    const c = Math.cos(a.rot), s = Math.sin(a.rot);
+    const spawn = new THREE.Vector3(a.x + lx * c + lz * s, a.elev + this.model.restHeight, a.z - lx * s + lz * c);
     this.fm = new FlightModel({ restHeight: this.model.restHeight, groundAt });
     this.fm.reset(spawn, Math.PI + a.rot);
     this.terrain.prime(spawn);
@@ -54,13 +59,44 @@ export class Game {
     this.hud.show(captainName(name));
     this.input.attach();
     this.audio.startFlight();
+    this.net = net; this.room = session?.room ?? null; this.sendT = 0;
+    if (net) this.joinNet(session);
     this.active = true;
+  }
+
+  joinNet(session) {
+    const net = this.net;
+    this.remote = new RemotePlayers(this.engine.scene, this.ui);
+    this.chat = new Chat(this.ui, text => net.sendChat(text));
+    session.players.forEach(p => this.remote.add(p));
+    net.on('join', p => { this.remote.add(p); this.chat.add('System', `${captainName(p.name)} joined.`); })
+      .on('leave', ({ id }) => { const n = this.remote.remove(id); if (n) this.chat.add('System', `${captainName(n)} left.`); })
+      .on('snap', d => this.remote.snap(d, session.id))
+      .on('chat', m => this.chat.add(captainName(m.name), m.text))
+      .on('disconnect', () => this.chat.add('System', 'Disconnected from the server. You are now flying alone.'));
+    this.chat.add('System', this.room?.code ? `Private room ${this.room.code}. Share the code with friends. Press Enter to chat.` : `Joined ${this.room?.name}. Press Enter to chat.`);
+  }
+
+  /** Draw other players and send our position 12 times a second. */
+  netTick(dt, t) {
+    const fm = this.fm, r1 = v => Math.round(v * 10) / 10, r4 = v => Math.round(v * 1e4) / 1e4;
+    this.remote.update(dt, t, this.engine.camera);
+    this.sendT += dt;
+    if (this.sendT >= 1 / 12 && this.net.connected) {
+      this.sendT = 0;
+      this.net.sendState({
+        p: [r1(fm.pos.x), r1(fm.pos.y), r1(fm.pos.z)], q: [r4(fm.quat.x), r4(fm.quat.y), r4(fm.quat.z), r4(fm.quat.w)],
+        kt: Math.round(fm.kt), g: fm.gearDown ? 1 : 0, th: Math.round(fm.throttle * 100) / 100,
+      });
+    }
   }
 
   stop() {
     const { scene, camera } = this.engine;
     this.input.detach();
     this.audio.stopFlight();
+    this.remote?.dispose(); this.chat?.dispose(); this.net?.disconnect();
+    this.net = this.remote = this.chat = null;
     this.hud.hide();
     scene.remove(this.model.group);
     this.model.dispose();
@@ -78,6 +114,7 @@ export class Game {
     if (i.consume('KeyV')) this.rig.next();
     if (i.consume('KeyG')) this.env.nextWeather();
     if (i.consume('KeyM')) this.audio.toggleMute();
+    if (this.chat && i.consume('Enter')) this.chat.open();
     if (i.consume('KeyT')) this.env.skipTime(3);
 
     const q = i.held('KeyQ');
@@ -98,6 +135,7 @@ export class Game {
 
     this.terrain.update(fm.pos);
     this.rig.update(dt, fm.pos, fm.quat);
+    if (this.net) this.netTick(dt, t);
     this.menu.follow(this.engine.camera.position, fm.pos);
     _v.set(0, 0, 1).applyQuaternion(fm.quat).multiplyScalar(fm.speed);
     this.env.update(dt, this.engine.camera, fm.pos, _v);
@@ -113,6 +151,7 @@ export class Game {
       throttle: fm.throttle, kt: fm.kt, onGround: fm.onGround, cockpit: this.rig.i === 1, rain: this.env.cur.rain,
       gearDown: fm.gearDown, touchdown: fm.touchdown, warn: !fm.onGround && fm.alt < 120 && fm.vs < -12,
     });
-    this.hud.update(fm, this.rig.name, apt.name, best, this.env.status);
+    this.hud.update(fm, this.rig.name, apt.name, best,
+      this.env.status + (this.net ? `  Players ${this.remote.count + 1}` + (this.room?.code ? `  Room ${this.room.code}` : '') : ''));
   }
 }

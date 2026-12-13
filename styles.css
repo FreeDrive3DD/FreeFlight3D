@@ -87,3 +87,14 @@ button.ghost { background: none; color: var(--ink); border: 1px solid var(--line
 .minimap canvas { display: block; width: 200px; height: 200px; border: 1px solid var(--line); background: var(--night); }
 .legend { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 4px; font: 400 .72rem var(--body); color: var(--haze); }
 .legend i { display: inline-block; width: 8px; height: 8px; margin-right: 3px; border-radius: 2px; }
+
+.nametags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.nametag { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 .95rem var(--display); letter-spacing: .06em; color: #fff; text-shadow: 0 1px 4px #000; }
+.chat { position: absolute; left: 28px; bottom: 120px; width: min(420px, 60vw); pointer-events: none; font: 400 .95rem var(--body); text-shadow: 0 1px 4px #000; }
+.chat-log div { margin-top: 2px; } .chat-log b { color: var(--sun); font-weight: 500; }
+.chat input { display: none; width: 100%; margin-top: 6px; pointer-events: auto; }
+.chat.typing input { display: block; }
+.rooms { display: grid; gap: .4rem; margin: .8rem 0; max-width: 24rem; }
+.rooms button { text-align: left; }
+.rooms button:disabled { opacity: .5; cursor: not-allowed; }
+.status { min-height: 1.4em; color: var(--haze); }
