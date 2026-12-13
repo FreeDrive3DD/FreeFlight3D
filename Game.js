@@ -4,11 +4,13 @@ import { FlightModel } from '../aircraft/FlightModel.js';
 import { Input } from '../controls/Input.js';
 import { CameraRig } from '../controls/CameraRig.js';
 import { createAirfield } from '../world/Airfield.js';
+import { Terrain } from '../world/Terrain.js';
+import { groundAt } from '../world/WorldGen.js';
 import { HUD } from '../ui/HUD.js';
 import { AIRPORTS } from '../config.js';
 import { captainName } from '../utils/names.js';
 
-/** Play mode: spawns the chosen aircraft on the runway and runs input, flight, camera and HUD each frame. */
+/** Play mode: spawns the chosen aircraft on a runway and runs input, flight, terrain, camera and HUD each frame. */
 export class Game {
   constructor(engine, menuScene, uiRoot, { onExit }) {
     this.engine = engine; this.menu = menuScene; this.onExit = onExit;
@@ -17,17 +19,29 @@ export class Game {
     this.active = false;
   }
 
-  start({ aircraftId, name }) {
+  start({ aircraftId, name, airport = 0 }) {
     const { scene, camera } = this.engine;
-    this.airfield ??= createAirfield();
-    scene.add(this.airfield.group);
+    this.terrain ??= new Terrain(scene);
+    this.airports ??= AIRPORTS.map(a => {
+      const g = createAirfield().group;
+      g.position.set(a.x, a.elev, a.z);
+      g.rotation.y = a.rot;
+      scene.add(g);
+      return g;
+    });
+    this.terrain.group.visible = true;
     this.menu.setActive(false);
 
     this.model = createAircraft(aircraftId);
     this.model.setGear(true, true);
     scene.add(this.model.group);
-    this.fm = new FlightModel({ restHeight: this.model.restHeight });
-    this.fm.reset(new THREE.Vector3(0, this.model.restHeight, 1400), Math.PI);   // runway end, facing north
+
+    // Spawn 1,400 m from the airport centre, at the runway end, facing along the runway.
+    const a = AIRPORTS[airport];
+    const spawn = new THREE.Vector3(a.x + 1400 * Math.sin(a.rot), a.elev + this.model.restHeight, a.z + 1400 * Math.cos(a.rot));
+    this.fm = new FlightModel({ restHeight: this.model.restHeight, groundAt });
+    this.fm.reset(spawn, Math.PI + a.rot);
+    this.terrain.prime(spawn);
 
     camera.fov = 60; camera.near = 0.3; camera.updateProjectionMatrix();
     this.rig = new CameraRig(camera, this.model);
@@ -41,8 +55,10 @@ export class Game {
     const { scene, camera } = this.engine;
     this.input.detach();
     this.hud.hide();
-    scene.remove(this.model.group, this.airfield.group);
+    scene.remove(this.model.group);
     this.model.dispose();
+    this.terrain.group.visible = false;
+    this.airports.forEach(g => { g.visible = false; });
     camera.fov = 45; camera.near = 0.5; camera.up.set(0, 1, 0); camera.updateProjectionMatrix();
     this.menu.setActive(true);
     this.active = false;
@@ -69,15 +85,17 @@ export class Game {
     m.setGear(fm.gearDown);
     m.update(dt, t, { throttle: fm.throttle, pitch: fm.ip.pitch, roll: fm.ip.roll, yaw: 0 });
 
+    this.terrain.update(fm.pos);
     this.rig.update(dt, fm.pos, fm.quat);
-    this.airfield.update(fm.pos);
     this.menu.follow(this.engine.camera.position, fm.pos);
+    this.menu.ocean.update(dt);
 
     let apt = AIRPORTS[0], best = Infinity;
-    for (const a of AIRPORTS) {
+    AIRPORTS.forEach((a, n) => {
       const d = Math.hypot(fm.pos.x - a.x, fm.pos.z - a.z);
+      this.airports[n].visible = d < 14000;
       if (d < best) { best = d; apt = a; }
-    }
+    });
     this.hud.update(fm, this.rig.name, apt.name, best);
   }
 }

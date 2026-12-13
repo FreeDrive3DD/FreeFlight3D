@@ -43,10 +43,13 @@ export class MenuScene {
   setShowcase(on) { this.showcase = on; }
 
   /** Hide the menu props while playing. */
-  setActive(on) { this.holder.visible = on; this.ocean.mesh.visible = on; }
+  setActive(on) {
+    this.holder.visible = on;
+    this.ocean.mesh.position.set(0, on ? -60 : 0, 0);   // sea level while flying
+  }
 
   /** Keep sky and clouds centred on the player so the world has no edge. */
-  follow(camPos, pos) { this.sky.position.copy(camPos); this.clouds.position.set(pos.x, 0, pos.z); }
+  follow(camPos, pos) { this.sky.position.copy(camPos); this.clouds.position.set(pos.x, 0, pos.z); this.ocean.mesh.position.x = pos.x; this.ocean.mesh.position.z = pos.z; }
 
   update(dt, t) {
     const k = this.reduceMotion ? 0 : 1;

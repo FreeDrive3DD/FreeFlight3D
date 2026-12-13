@@ -12,7 +12,8 @@ const _q = new THREE.Quaternion(), _f = new THREE.Vector3(), _r = new THREE.Vect
  * Commands: pitch (+ = nose up), roll (+ = right), throttle (-1..1 rate), barrel (-1 left, +1 right).
  */
 export class FlightModel {
-  constructor({ restHeight, maxKt = 1500 }) {
+  constructor({ restHeight, maxKt = 1500, groundAt = () => 0 }) {
+    this.groundAt = groundAt;
     this.restHeight = restHeight;
     this.belly = restHeight * 0.45;
     this.maxMs = maxKt * KT;
@@ -103,14 +104,15 @@ export class FlightModel {
     this.pos.addScaledVector(fwd, this.speed * dt);
     this.pos.y += this.vy * dt;
 
-    const contact = this.gearDown ? this.restHeight : this.belly;
+    const gy = this.groundAt(this.pos.x, this.pos.z);
+    const contact = gy + (this.gearDown ? this.restHeight : this.belly);
     if (this.pos.y <= contact) {
       this.pos.y = contact; this.vy = 0; this.onGround = true;
       if (fwd.y < 0) { _q.setFromAxisAngle(X, Math.asin(fwd.y)); this.quat.multiply(_q); }   // nose can't dig in
     } else if (this.pos.y > contact + 0.2) this.onGround = false;
 
     this.kt = this.speed / KT;
-    this.alt = this.pos.y - this.restHeight;
+    this.alt = this.pos.y - gy - this.restHeight;
     this.vs += ((this.pos.y - prevY) / Math.max(dt, 1e-4) - this.vs) * Math.min(1, dt * 4);
     this.heading = (Math.atan2(fwd.x, -fwd.z) / D2R + 360) % 360;
     this.pitchDeg = Math.asin(clamp(fwd.y, -1, 1)) / D2R;

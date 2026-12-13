@@ -13,5 +13,11 @@ export const QUALITY_PRESETS = {
 };
 export const DEFAULT_QUALITY = 'high';
 
-// Stage 4 replaces this with five airports spread across the world.
-export const AIRPORTS = [{ name: 'Home Airfield', x: 0, z: 0 }];
+// Five airports, one per land biome. elev = runway height in metres, rot = runway heading offset in radians.
+export const AIRPORTS = [
+  { name: 'Home Airfield', x: 0, z: 0, elev: 40, rot: 0 },
+  { name: 'Redrock Strip', x: 15500, z: -5000, elev: 70, rot: 0.6 },
+  { name: 'Northgate Alpine', x: 2000, z: -22000, elev: 260, rot: 1.2 },
+  { name: 'Pinewood Field', x: -14000, z: -9000, elev: 110, rot: 2.1 },
+  { name: 'Metro International', x: 12000, z: 12000, elev: 24, rot: 0.3 },
+];

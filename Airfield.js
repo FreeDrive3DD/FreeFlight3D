@@ -8,20 +8,6 @@ const tex = (w, h, draw) => {
   return t;
 };
 
-function groundTexture() {
-  const t = tex(256, 256, g => {
-    g.fillStyle = '#69744f'; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2600; i++) {
-      g.fillStyle = `rgba(${Math.random() > 0.5 ? '160,150,110' : '45,60,35'},${0.05 + Math.random() * 0.12})`;
-      const r = 1 + Math.random() * 5;
-      g.fillRect(Math.random() * 256, Math.random() * 256, r, r);
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(400, 400);   // one tile = 100 m on the 40 km plane
-  return t;
-}
-
 const runwayTexture = () => tex(64, 2048, g => {
   g.fillStyle = '#2b2d31'; g.fillRect(0, 0, 64, 2048);
   for (let i = 0; i < 2500; i++) {
@@ -35,24 +21,19 @@ const runwayTexture = () => tex(64, 2048, g => {
   for (const y0 of [330, 1678]) { g.fillRect(12, y0, 8, 40); g.fillRect(44, y0, 8, 40); }       // aim points
 });
 
-/** Temporary home airfield (runway 3 km along Z, taxiway, apron, hangars, tower, lights) on an endless ground plane. */
+/** One airport: 3 km runway along Z, taxiway, apron, hangars, tower and lights. Place it at the airport's x, elev, z and rotate by rot. */
 export function createAirfield() {
   const group = new THREE.Group();
-  const gt = groundTexture();
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: gt, roughness: 0.95 }));
-  ground.position.y = -0.05;
-  group.add(ground);
 
   const runway = new THREE.Mesh(new THREE.PlaneGeometry(60, 3000).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: runwayTexture(), roughness: 0.85 }));
-  runway.position.y = 0.02;
+    new THREE.MeshStandardMaterial({ map: runwayTexture(), roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  runway.position.y = 0.12;
   group.add(runway);
 
-  const flat = new THREE.MeshStandardMaterial({ color: 0x2f3237, roughness: 0.9 });
+  const flat = new THREE.MeshStandardMaterial({ color: 0x2f3237, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const strip = (w, l, x, z) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), flat);
-    m.position.set(x, 0.02, z);
+    m.position.set(x, 0.12, z);
     group.add(m);
   };
   strip(18, 2900, 85, 0);
@@ -98,11 +79,5 @@ export function createAirfield() {
   for (let z = -1450; z <= 1450; z += 40) taxi.push([75, z], [95, z]);
   dots(edge, 0xffffff); dots(thr, 0x30ff60); dots(taxi, 0x3070ff);
 
-  return {
-    group,
-    update(pos) {   // endless ground: follow the aircraft and scroll the texture to match
-      ground.position.x = pos.x; ground.position.z = pos.z;
-      gt.offset.set(pos.x / 100, -pos.z / 100);
-    },
-  };
+  return { group };
 }
