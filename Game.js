@@ -17,8 +17,10 @@ const _v = new THREE.Vector3();
 
 /** Play mode: spawns the chosen aircraft on a runway and runs input, flight, terrain, camera and HUD each frame. */
 export class Game {
-  constructor(engine, menuScene, uiRoot, { onExit, audio }) {
+  constructor(engine, menuScene, uiRoot, { onExit, onPause, audio }) {
     this.engine = engine; this.menu = menuScene; this.onExit = onExit; this.audio = audio; this.ui = uiRoot;
+    this.onPause = onPause; this.paused = false; this.stickX = 0; this.stickY = 0;
+    this.v = { mouse: 1, control: 1, camera: 1 }; this.q = null;   // set by applySettings
     this.input = new Input();
     this.hud = new HUD(uiRoot);
     this.active = false;
@@ -37,6 +39,7 @@ export class Game {
     this.terrain.group.visible = true;
     this.menu.setActive(false);
     this.env ??= new Environment(this.engine, this.menu);
+    this.applyWorld();
     this.env.begin();
 
     this.model = createAircraft(aircraftId);
@@ -59,9 +62,23 @@ export class Game {
     this.hud.show(captainName(name));
     this.input.attach();
     this.audio.startFlight();
-    this.net = net; this.room = session?.room ?? null; this.sendT = 0;
+    this.net = net; this.room = session?.room ?? null; this.sendT = 0; this.paused = false; this.stickX = this.stickY = 0;
     if (net) this.joinNet(session);
     this.active = true;
+  }
+
+  /** Called by main whenever a setting or the graphics preset changes. */
+  applySettings(v, q) {
+    this.v = v; this.q = q;
+    this.menu.ocean.setReflections(q.water);
+    this.applyWorld();
+  }
+
+  applyWorld() {
+    const { q, v } = this;
+    if (!q) return;
+    if (this.terrain) { this.terrain.radius = v.distance; this.terrain.detail = q.detail; this.terrain.decorRing = q.decorRing; }
+    if (this.env) { this.env.cloudScale = q.cloudScale; this.env.precip.density = q.density; }
   }
 
   joinNet(session) {
@@ -110,21 +127,33 @@ export class Game {
 
   update(dt, t) {
     const i = this.input, fm = this.fm, m = this.model;
-    if (i.consume('Escape')) { this.onExit(); return; }
+    if (this.paused) { i.endFrame(); if (!this.net) return; }   // offline the world freezes while paused
+    const held = (...c) => !this.paused && this.input.held(...c);
+    fm.sens = this.v.control;
+    if (i.consume('Escape')) { this.onPause(); return; }
     if (i.consume('KeyV')) this.rig.next();
     if (i.consume('KeyG')) this.env.nextWeather();
     if (i.consume('KeyM')) this.audio.toggleMute();
     if (this.chat && i.consume('Enter')) this.chat.open();
     if (i.consume('KeyT')) this.env.skipTime(3);
 
-    const q = i.held('KeyQ');
+    // Mouse: left button is a self-centring stick, right button looks around.
+    const mo = i.takeMouse(), c1 = x => Math.max(-1, Math.min(1, x));
+    if (!this.paused) {
+      const v = this.v;
+      if (i.mouse.left) { this.stickX = c1(this.stickX + mo.dx * 0.004 * v.mouse); this.stickY = c1(this.stickY + mo.dy * 0.004 * v.mouse); }
+      else { const k = Math.exp(-dt * 5); this.stickX *= k; this.stickY *= k; }
+      this.rig.dragging = i.mouse.right;
+      if (i.mouse.right) this.rig.drag(-mo.dx * 0.005 * v.camera, mo.dy * 0.005 * v.camera);
+    }
+    const q = held('KeyQ');
     fm.update(dt, {
-      pitch: (i.held('KeyS', 'ArrowDown') ? 1 : 0) - (i.held('KeyW', 'ArrowUp') ? 1 : 0),
-      roll: q ? 0 : (i.held('KeyD', 'ArrowRight') ? 1 : 0) - (i.held('KeyA', 'ArrowLeft') ? 1 : 0),
-      throttle: (i.held('ShiftLeft', 'ShiftRight') ? 1 : 0) - (i.held('ControlLeft', 'ControlRight') ? 1 : 0),
+      pitch: c1((held('KeyS', 'ArrowDown') ? 1 : 0) - (held('KeyW', 'ArrowUp') ? 1 : 0) + this.stickY),
+      roll: q ? 0 : c1((held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0) + this.stickX),
+      throttle: (held('ShiftLeft', 'ShiftRight') ? 1 : 0) - (held('ControlLeft', 'ControlRight') ? 1 : 0),
       toggleGear: i.consume('KeyO'),
       toggleAssist: i.consume('KeyU'),
-      barrel: q ? (i.held('KeyA') ? -1 : i.held('KeyD') ? 1 : 0) : 0,
+      barrel: q ? (held('KeyA') ? -1 : held('KeyD') ? 1 : 0) : 0,
     });
     i.endFrame();
 

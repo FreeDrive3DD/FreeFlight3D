@@ -16,5 +16,10 @@ export function createOcean(sunDir, { y = -60, size = 40000 } = {}) {
   water.rotation.x = -Math.PI / 2;
   water.position.y = y;
   water.material.uniforms.size.value = 3;
-  return { mesh: water, update(dt) { water.material.uniforms.time.value += dt * 0.6; } };
+  const reflect = water.onBeforeRender;
+  return {
+    mesh: water,
+    update(dt) { water.material.uniforms.time.value += dt * 0.6; },
+    setReflections(on) { water.onBeforeRender = on ? reflect : () => {}; },   // off = skips the second scene render
+  };
 }

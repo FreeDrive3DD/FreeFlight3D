@@ -21,6 +21,7 @@ export class Precip {
       new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, map: cloudPuff(), transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
     for (const o of [this.rain, this.snow]) { o.frustumCulled = false; this.group.add(o); }
     this.t = 0;
+    this.density = 1;   // set from graphics quality
   }
 
   update(dt, cam, vel, rainI, snowI) {
@@ -29,7 +30,7 @@ export class Precip {
     if (!on) return;
     this.t += dt;
     this.group.position.copy(cam.position);
-    const rainN = Math.floor(N * rainI), snowN = Math.floor(N * snowI), n = Math.max(rainN, snowN);
+    const rainN = Math.floor(N * this.density * rainI), snowN = Math.floor(N * this.density * snowI), n = Math.max(rainN, snowN);
     const fall = rainI >= snowI ? -32 : -3, p = this.p;
     const rx = -vel.x, ry = fall - vel.y, rz = -vel.z;
     const len = Math.min(0.02, 8 / Math.max(Math.hypot(rx, ry, rz), 1));

@@ -75,22 +75,31 @@ export class Terrain {
     this.group = new THREE.Group();
     scene.add(this.group);
     this.chunks = new Map();
+    this.radius = 4; this.detail = 1; this.decorRing = 3;   // set from Settings
     this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
   }
 
-  lodFor(d) { return d <= 1 ? 64 : d <= 3 ? 32 : 16; }
+  lodFor(d) { return Math.round((d <= 1 ? 64 : d <= 3 ? 32 : 16) * this.detail); }
 
-  prime(pos) { this.update(pos, 1e9); }   // build everything around the spawn before the first frame
+  prime(pos) {   // build the nearest chunks before the first frame; the rest stream in
+    const r = this.radius;
+    this.radius = Math.min(r, 2);
+    this.update(pos, 1e9);
+    this.radius = r;
+  }
 
   update(pos, budgetMs = 6) {
     const pcx = Math.floor(pos.x / CHUNK), pcz = Math.floor(pos.z / CHUNK);
     const keep = new Set(), todo = [];
-    for (let dz = -RADIUS; dz <= RADIUS; dz++) for (let dx = -RADIUS; dx <= RADIUS; dx++) {
+    const R = this.radius;
+    for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
       const dist = dx * dx + dz * dz;
-      if (dist > (RADIUS + 0.5) ** 2) continue;
-      const key = `${pcx + dx},${pcz + dz}`, n = this.lodFor(Math.max(Math.abs(dx), Math.abs(dz)));
+      if (dist > (R + 0.5) ** 2) continue;
+      const ring = Math.max(Math.abs(dx), Math.abs(dz)), key = `${pcx + dx},${pcz + dz}`;
+      const n = this.lodFor(ring), decor = ring <= this.decorRing;
       keep.add(key);
-      if (this.chunks.get(key)?.n !== n) todo.push({ cx: pcx + dx, cz: pcz + dz, key, n, dist });
+      const ch = this.chunks.get(key);
+      if (ch?.n !== n || ch?.decor !== decor) todo.push({ cx: pcx + dx, cz: pcz + dz, key, n, decor, dist });
     }
     for (const [key, ch] of this.chunks) if (!keep.has(key)) { this.remove(ch); this.chunks.delete(key); }
     todo.sort((a, b) => a.dist - b.dist);
@@ -104,7 +113,7 @@ export class Terrain {
     ch.extras.forEach(m => m.dispose());
   }
 
-  build({ cx, cz, key, n }) {
+  build({ cx, cz, key, n, decor }) {
     const old = this.chunks.get(key);
     if (old) this.remove(old);
     const ox = cx * CHUNK, oz = cz * CHUNK, ds = CHUNK / n, G = n + 3, V = n + 1;
@@ -150,11 +159,11 @@ export class Terrain {
     const g = new THREE.Group(), mesh = new THREE.Mesh(geo, this.mat), extras = [];
     g.position.set(ox, 0, oz);
     g.add(mesh);
-    if (n >= 32) {     // trees and buildings only on nearer chunks
+    if (decor) {     // trees and buildings only on nearer chunks
       const rnd = rng((cx * 73856093) ^ (cz * 19349663) ^ 0x9e3779b9);
       for (const m of [makeTrees(ox, oz, rnd, o), makeCity(ox, oz, rnd, o)]) if (m) { g.add(m); extras.push(m); }
     }
     this.group.add(g);
-    this.chunks.set(key, { g, mesh, n, extras });
+    this.chunks.set(key, { g, mesh, n, decor, extras });
   }
 }

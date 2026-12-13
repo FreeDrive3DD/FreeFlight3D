@@ -98,3 +98,6 @@ button.ghost { background: none; color: var(--ink); border: 1px solid var(--line
 .rooms button { text-align: left; }
 .rooms button:disabled { opacity: .5; cursor: not-allowed; }
 .status { min-height: 1.4em; color: var(--haze); }
+
+.select input[type="range"] { max-width: 22rem; padding: 0; margin-bottom: .6rem; accent-color: var(--sun); }
+.select button[aria-pressed="true"] { border-color: var(--sun); color: var(--sun); }

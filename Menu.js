@@ -6,7 +6,7 @@ import { load, save } from '../utils/storage.js';
 const ITEMS = [
   { go: 'name', mode: 'solo', label: 'Play' },
   { go: 'name', mode: 'mp', label: 'Multiplayer' },
-  { go: 'settings', label: 'Settings', soon: 'Not built yet' },
+  { go: 'settings', label: 'Settings' },
   { go: 'controls', label: 'Controls' },
   { go: 'credits', label: 'Credits' },
 ];
@@ -21,18 +21,20 @@ const CONTROLS = [
   ['U', 'Takeoff and landing assist'],
   ['O', 'Landing gear'],
   ['V', 'Cycle camera'],
+  ['Mouse', 'Hold left button to steer, right button to look'],
   ['Enter', 'Chat (multiplayer)'],
   ['M', 'Mute sound'],
   ['T', 'Skip ahead 3 hours'],
   ['G', 'Change weather'],
-  ['Esc', 'Back to menu'],
+  ['Esc', 'Pause menu'],
 ];
 
 export class Menu {
-  constructor(root, { onStart }) {
+  constructor(root, { onStart, onSettings }) {
     this.root = root;
     this.onStart = onStart;
     this.mode = 'solo';
+    this.onSettings = onSettings;
     root.innerHTML = `
       <main class="menu">
         <header>
@@ -92,7 +94,7 @@ export class Menu {
     this.form.addEventListener('submit', e => { e.preventDefault(); this.submitName(); });
     root.addEventListener('click', e => {
       const b = e.target.closest('[data-go]');
-      if (b && b.getAttribute('aria-disabled') !== 'true') { if (b.dataset.mode) this.mode = b.dataset.mode; this.show(b.dataset.go); }
+      if (b && b.getAttribute('aria-disabled') !== 'true') { if (b.dataset.go === 'settings') return this.onSettings?.(); if (b.dataset.mode) this.mode = b.dataset.mode; this.show(b.dataset.go); }
     });
     window.addEventListener('keydown', e => { if (e.key === 'Escape' && !this.hidden) this.show('main'); });
 

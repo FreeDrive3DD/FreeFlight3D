@@ -67,11 +67,11 @@ export class FlightModel {
 
     // Pitch: no rotation on the runway below 120 kt; slow flight loses authority and the nose drops.
     const auth = this.onGround ? (kt >= 120 ? 1 : 0) : clamp(kt / 120, 0.35, 1);
-    let pitchRate = this.ip.pitch * 1.1 * auth;
+    let pitchRate = this.ip.pitch * 1.1 * auth * (this.sens ?? 1);
     if (!this.onGround && kt < 120) pitchRate -= (1 - kt / 120) * 0.5;
 
     // Roll: held key banks to 70 degrees, releasing levels the wings; a barrel roll is one full turn.
-    let rollRate = this.ip.roll * 2.4;
+    let rollRate = this.ip.roll * 2.4 * (this.sens ?? 1);
     if (this.barrel) {
       rollRate = this.barrel.dir * 5.5;
       this.barrel.done += Math.abs(rollRate) * dt;

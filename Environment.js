@@ -110,7 +110,7 @@ export class Environment {
   }
 
   setClouds() {
-    const g = createClouds({ kind: this.target.kind, count: this.target.count, seed: 1 + Math.floor(Math.random() * 999) });
+    const g = createClouds({ kind: this.target.kind, count: Math.round(this.target.count * (this.cloudScale ?? 1)), seed: 1 + Math.floor(Math.random() * 999) });
     g.fade = 0;
     this.scene.add(g.group);
     if (this.clouds) this.fading.push(this.clouds);

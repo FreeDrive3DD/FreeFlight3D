@@ -52,11 +52,14 @@ export class AudioSystem {
   startFlight() {
     if (!this.ctx || this.flight) return;
     const ctx = this.ctx, srcs = [];
+    const fbus = this.gain(1);   // all flight sounds go through this so pausing can mute them
+    fbus.connect(this.master);
+    this.flightBus = fbus;
     const loop = buf => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.start(); srcs.push(s); return s; };
     const voice = (src, ftype, f, q, dest) => { const fl = this.filter(ftype, f, q), g = this.gain(0); src.connect(fl).connect(g).connect(dest); return { f: fl, g }; };
 
     const eng = this.filter('lowpass', 9000, 0.4);    // cockpit view muffles this bus
-    eng.connect(this.master);
+    eng.connect(fbus);
     const osc = ctx.createOscillator();
     osc.type = 'sawtooth'; osc.frequency.value = 220; osc.start();
     this.flight = {
@@ -65,9 +68,9 @@ export class AudioSystem {
       roar: voice(loop(this.white), 'bandpass', 600, 0.7, eng),
       burn: voice(loop(this.white), 'bandpass', 300, 0.5, eng),
       whine: voice(osc, 'lowpass', 1200, 1, eng),
-      wind: voice(loop(this.white), 'bandpass', 800, 0.5, this.master),
-      rain: voice(loop(this.white), 'bandpass', 3500, 0.4, this.master),
-      air: voice(loop(this.brown), 'lowpass', 400, 1, this.master),
+      wind: voice(loop(this.white), 'bandpass', 800, 0.5, fbus),
+      rain: voice(loop(this.white), 'bandpass', 3500, 0.4, fbus),
+      air: voice(loop(this.brown), 'lowpass', 400, 1, fbus),
     };
     this.flight.air.g.gain.value = 0.07;   // quiet outdoor ambience
     this.prevGear = true; this.warnT = 0; this.thunderT = 25;
@@ -101,6 +104,8 @@ export class AudioSystem {
     if (s.warn) { this.warnT -= dt; if (this.warnT <= 0) { this.blip(1000, 0.18, 'square', 0.12); this.warnT = 0.5; } } else this.warnT = 0;
     if (s.rain > 0.5) { this.thunderT -= dt; if (this.thunderT <= 0) { this.burst('brown', 3, 'lowpass', 250, 60, 0.8); this.thunderT = 20 + Math.random() * 30; } }
   }
+
+  setPaused(on) { this.flightBus?.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.05); }
 
   // One-shot sounds.
   blip(freq, dur = 0.06, type = 'triangle', vol = 0.15, delay = 0) {

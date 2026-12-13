@@ -43,6 +43,9 @@ export class MiniMap {
 
   update(pos, headingDeg) {
     this.buildRows();
+    const now = performance.now();
+    if (now - (this.last ?? 0) < 100 && this.row >= N) return;   // redraw 10 times a second
+    this.last = now;
     const g = this.ctx, px = x => (x + HALF) / (2 * HALF) * VIEW;
     g.drawImage(this.base, 0, 0, VIEW, VIEW);
     for (const a of AIRPORTS) {
