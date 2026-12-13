@@ -5,10 +5,13 @@ import { Input } from '../controls/Input.js';
 import { CameraRig } from '../controls/CameraRig.js';
 import { createAirfield } from '../world/Airfield.js';
 import { Terrain } from '../world/Terrain.js';
+import { Environment } from '../environment/Environment.js';
 import { groundAt } from '../world/WorldGen.js';
 import { HUD } from '../ui/HUD.js';
 import { AIRPORTS } from '../config.js';
 import { captainName } from '../utils/names.js';
+
+const _v = new THREE.Vector3();
 
 /** Play mode: spawns the chosen aircraft on a runway and runs input, flight, terrain, camera and HUD each frame. */
 export class Game {
@@ -31,6 +34,8 @@ export class Game {
     });
     this.terrain.group.visible = true;
     this.menu.setActive(false);
+    this.env ??= new Environment(this.engine, this.menu);
+    this.env.begin();
 
     this.model = createAircraft(aircraftId);
     this.model.setGear(true, true);
@@ -58,6 +63,7 @@ export class Game {
     scene.remove(this.model.group);
     this.model.dispose();
     this.terrain.group.visible = false;
+    this.env.end();
     this.airports.forEach(g => { g.visible = false; });
     camera.fov = 45; camera.near = 0.5; camera.up.set(0, 1, 0); camera.updateProjectionMatrix();
     this.menu.setActive(true);
@@ -68,6 +74,8 @@ export class Game {
     const i = this.input, fm = this.fm, m = this.model;
     if (i.consume('Escape')) { this.onExit(); return; }
     if (i.consume('KeyV')) this.rig.next();
+    if (i.consume('KeyG')) this.env.nextWeather();
+    if (i.consume('KeyT')) this.env.skipTime(3);
 
     const q = i.held('KeyQ');
     fm.update(dt, {
@@ -88,6 +96,8 @@ export class Game {
     this.terrain.update(fm.pos);
     this.rig.update(dt, fm.pos, fm.quat);
     this.menu.follow(this.engine.camera.position, fm.pos);
+    _v.set(0, 0, 1).applyQuaternion(fm.quat).multiplyScalar(fm.speed);
+    this.env.update(dt, this.engine.camera, fm.pos, _v);
     this.menu.ocean.update(dt);
 
     let apt = AIRPORTS[0], best = Infinity;
@@ -96,6 +106,6 @@ export class Game {
       this.airports[n].visible = d < 14000;
       if (d < best) { best = d; apt = a; }
     });
-    this.hud.update(fm, this.rig.name, apt.name, best);
+    this.hud.update(fm, this.rig.name, apt.name, best, this.env.status);
   }
 }

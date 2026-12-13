@@ -8,7 +8,7 @@ export class HUD {
     this.el.hidden = true;
     this.el.innerHTML = `
       <div class="hud-tl"><div class="hud-name" data-k="name"></div><div class="hud-sub" data-k="cam"></div></div>
-      <div class="hud-tr"><div data-k="apt"></div><div data-k="assist"></div></div>
+      <div class="hud-tr"><div data-k="apt"></div><div data-k="env"></div><div data-k="assist"></div></div>
       <div class="hud-top" data-k="hdg"></div>
       <div class="hud-bl"><span class="hud-big" data-k="spd">0</span><span class="hud-unit">KT</span><div class="hud-bar"><i data-k="thr"></i></div></div>
       <div class="hud-br"><span class="hud-big" data-k="alt">0</span><span class="hud-unit">FT</span><div data-k="gear"></div></div>
@@ -21,10 +21,11 @@ export class HUD {
   show(name) { this.q.name.textContent = name; this.el.hidden = false; }
   hide() { this.el.hidden = true; }
 
-  update(fm, camName, aptName, aptDist) {
+  update(fm, camName, aptName, aptDist, envText = '') {
     const q = this.q;
     q.cam.textContent = `Camera: ${camName}`;
     q.apt.textContent = `${aptName}  ${Math.round(aptDist).toLocaleString()} m`;
+    q.env.textContent = envText;
     q.assist.textContent = fm.assist ? `ASSIST: ${fm.assist.toUpperCase()}` : '';
     q.hdg.textContent = `${String(Math.round(fm.heading) % 360).padStart(3, '0')}\u00b0 ${CARD[Math.round(fm.heading / 45) % 8]}`;
     q.spd.textContent = Math.round(fm.kt);

@@ -16,12 +16,13 @@ export class MenuScene {
 
     const atm = createAtmosphere(renderer, scene);
     this.sky = atm.sky;
+    this.atm = atm;
     scene.environment = atm.env;
     scene.fog = new THREE.FogExp2(atm.fogColor, 0.00035);
     scene.add(atm.sunLight);
 
     this.ocean = createOcean(atm.sunDir);
-    this.clouds = createClouds();
+    this.clouds = createClouds({ kind: 'scattered', count: 28 }).group;
     this.holder = new THREE.Group();
     scene.add(this.ocean.mesh, this.clouds, this.holder);
 
