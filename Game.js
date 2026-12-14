@@ -6,6 +6,7 @@ import { CameraRig } from '../controls/CameraRig.js';
 import { createAirfield } from '../world/Airfield.js';
 import { Terrain } from '../world/Terrain.js';
 import { Environment } from '../environment/Environment.js';
+import { Contrail } from '../environment/Contrail.js';
 import { RemotePlayers } from '../multiplayer/RemotePlayers.js';
 import { Chat } from '../ui/Chat.js';
 import { groundAt } from '../world/WorldGen.js';
@@ -33,6 +34,7 @@ export class Game {
       const g = createAirfield().group;
       g.position.set(a.x, a.elev, a.z);
       g.rotation.y = a.rot;
+      g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
       scene.add(g);
       return g;
     });
@@ -45,6 +47,7 @@ export class Game {
     this.model = createAircraft(aircraftId);
     this.model.setGear(true, true);
     scene.add(this.model.group);
+    this.contrail = new Contrail(scene);
 
     // Spawn 1,400 m from the airport centre, at the runway end, facing along the runway.
     const a = AIRPORTS[airport];
@@ -67,6 +70,14 @@ export class Game {
     this.active = true;
   }
 
+  /** Vapour trails behind the engines above about 8,000 ft, except in rain. */
+  contrailTick(dt) {
+    const fm = this.fm, m = this.model, pts = this._pts ??= [new THREE.Vector3(), new THREE.Vector3()];
+    const on = fm.pos.y > 2500 && fm.kt > 120 && this.env.cur.rain < 0.3;
+    if (on) m.nozzles.forEach(([x, y], i) => pts[i].set(x, y, m.tailZ - 1).applyQuaternion(fm.quat).add(fm.pos));
+    this.contrail.update(dt, this.engine.camera, this.engine.renderer, pts, on ? m.nozzles.length : 0, this.env.tint);
+  }
+
   /** Called by main whenever a setting or the graphics preset changes. */
   applySettings(v, q) {
     this.v = v; this.q = q;
@@ -78,7 +89,7 @@ export class Game {
     const { q, v } = this;
     if (!q) return;
     if (this.terrain) { this.terrain.radius = v.distance; this.terrain.detail = q.detail; this.terrain.decorRing = q.decorRing; }
-    if (this.env) { this.env.cloudScale = q.cloudScale; this.env.precip.density = q.density; }
+    if (this.env) { this.env.cloudScale = q.cloudScale; this.env.precip.density = q.density; this.env.setShadow(q.shadow); }
   }
 
   joinNet(session) {
@@ -116,6 +127,7 @@ export class Game {
     this.net = this.remote = this.chat = null;
     this.hud.hide();
     scene.remove(this.model.group);
+    this.contrail.dispose();
     this.model.dispose();
     this.terrain.group.visible = false;
     this.env.end();
@@ -164,6 +176,7 @@ export class Game {
 
     this.terrain.update(fm.pos);
     this.rig.update(dt, fm.pos, fm.quat);
+    this.contrailTick(dt);
     if (this.net) this.netTick(dt, t);
     this.menu.follow(this.engine.camera.position, fm.pos);
     _v.set(0, 0, 1).applyQuaternion(fm.quat).multiplyScalar(fm.speed);

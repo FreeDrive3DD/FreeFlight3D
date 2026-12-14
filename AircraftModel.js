@@ -126,11 +126,13 @@ export function createAircraft(id) {
   const strobes = [lamp(0xffffff, -tip[0], tipY - 0.12, tipZ, 0.12), lamp(0xffffff, tip[0], tipY - 0.12, tipZ, 0.12)];
   const landing = lamp(0xfff3c0, 0, d.gear.nose[1] + 0.15, d.gear.nose[2] + 0.25, 0.14);
 
+  root.traverse(o => { if (o.isMesh && !o.material.isMeshBasicMaterial) o.castShadow = true; });   // lamps and flames cast none
+
   const length = d.fuselage.at(-1)[1] - d.fuselage[0][1];
   const radius = Math.max(length / 2, tip[0]) * 1.05;
 
   return {
-    id, group: root, canopy, tip: tip[0], tipZ, radius, restHeight,   // restHeight: hip-to-ground distance with gear down
+    id, group: root, canopy, tip: tip[0], tipZ, tailZ, nozzles: d.nozzles.map(n => [n.x, n.y]), radius, restHeight,   // restHeight: hip-to-ground distance with gear down
     get gearProgress() { return gear.p; },
     setGear(down, immediate = false) {
       gear.target = down ? 1 : 0;

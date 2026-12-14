@@ -74,12 +74,20 @@ export function sample(x, z, out) {
   }
   for (const s of LAKES) h -= 62 * Math.exp(-(((x - s.x) / 2800) ** 2 + ((z - s.z) / 2800) ** 2));   // lake basins
 
+  // Rivers: thin curving valleys where a slow noise field passes through its middle value.
+  let river = 0;
+  if (h > 3) {
+    const rr = Math.abs(fbm(x / 5200 + 101, z / 5200 - 37, 3) - 0.48);
+    river = (1 - smoothstep(0.004, 0.016, rr)) * smoothstep(3, 25, h) * (1 - 0.7 * out.w[0]) * (1 - out.w[6]) * (1 - 0.8 * out.w[1]);
+    h -= 7 * river;
+  }
+
   let pad = 0;
   for (const a of AIRPORTS) {
     const p = 1 - smoothstep(2000, 3600, Math.hypot(x - a.x, z - a.z));
     if (p > 0) { h += (a.elev - h) * p; if (p > pad) pad = p; }
   }
-  out.h = h; out.biome = best; out.pad = pad;
+  out.h = h; out.biome = best; out.pad = pad; out.river = river * (1 - pad);
   return out;
 }
 

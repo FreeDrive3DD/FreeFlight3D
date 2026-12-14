@@ -8,10 +8,10 @@ export const STORAGE_KEYS = { pilotName: 'ff3d.pilotName', volume: 'ff3d.volume'
 export const QUALITY_PRESETS = {
   // pixelRatio: sharpness, bloom: glow, water: sea reflections, detail: terrain resolution,
   // decorRing: how far out trees and buildings appear (in chunks), radius: default render distance, density: rain and snow, cloudScale: cloud count
-  low:    { pixelRatio: 1,    bloom: false, water: false, detail: 0.5,  decorRing: 1, radius: 2, density: 0.4, cloudScale: 0.5 },
-  medium: { pixelRatio: 1.25, bloom: true,  water: true,  detail: 0.75, decorRing: 2, radius: 3, density: 0.7, cloudScale: 0.75 },
-  high:   { pixelRatio: 1.5,  bloom: true,  water: true,  detail: 1,    decorRing: 3, radius: 4, density: 1,   cloudScale: 1 },
-  ultra:  { pixelRatio: 2,    bloom: true,  water: true,  detail: 1.5,  decorRing: 4, radius: 6, density: 1,   cloudScale: 1.25 },
+  low:    { shadow: 0, pixelRatio: 1,    bloom: false, water: false, detail: 0.5,  decorRing: 1, radius: 2, density: 0.4, cloudScale: 0.5 },
+  medium: { shadow: 1024, pixelRatio: 1.25, bloom: true,  water: true,  detail: 0.75, decorRing: 2, radius: 3, density: 0.7, cloudScale: 0.75 },
+  high:   { shadow: 2048, pixelRatio: 1.5,  bloom: true,  water: true,  detail: 1,    decorRing: 3, radius: 4, density: 1,   cloudScale: 1 },
+  ultra:  { shadow: 4096, pixelRatio: 2,    bloom: true,  water: true,  detail: 1.5,  decorRing: 4, radius: 6, density: 1,   cloudScale: 1.25 },
 };
 export const DEFAULT_QUALITY = 'high';
 

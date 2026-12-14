@@ -59,6 +59,18 @@ export class Environment {
       new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }));
     this.stars.frustumCulled = false;
     this.precip = new Precip(this.scene);
+
+    const L = this.atm.sunLight, sc = L.shadow.camera;   // a 240 m shadow box that follows the aircraft
+    sc.left = sc.bottom = -120; sc.right = sc.top = 120; sc.near = 1; sc.far = 900;
+    L.shadow.bias = -0.0005; L.shadow.normalBias = 0.4;
+  }
+
+  /** Shadow map size in pixels; 0 turns sun shadows off. Only active while flying. */
+  setShadow(size) {
+    const L = this.atm.sunLight;
+    this.shadowSize = size;
+    if (size > 0 && L.shadow.mapSize.x !== size) { L.shadow.mapSize.set(size, size); L.shadow.map?.dispose(); L.shadow.map = null; }
+    L.castShadow = !this.menuMode && size > 0;
   }
 
   begin() {
@@ -68,6 +80,8 @@ export class Environment {
     this.wTimer = 90 + Math.random() * 90;
     this.scene.add(this.hemi, this.moonLight, this.dome, this.stars, this.moonMesh);
     this.menu.clouds.visible = false;
+    this.scene.add(this.atm.sunLight.target);
+    this.setShadow(this.shadowSize ?? 2048);
     this.setClouds();
     this.light(...this.sunAngles());
     this.bake();
@@ -81,9 +95,14 @@ export class Environment {
     for (const g of [this.clouds, ...this.fading]) if (g) { this.scene.remove(g.group); g.dispose(); }
     this.clouds = null; this.fading = [];
     this.menu.clouds.visible = true;
+    this.scene.remove(this.atm.sunLight.target);
+    this.atm.sunLight.castShadow = false;
     this.light(4, 192);      // back to the menu's sunset
     this.bake();
   }
+
+  /** Current light colour, used to tint clouds and contrails. */
+  get tint() { return _cl; }
 
   get status() {
     const h = Math.floor(this.time), m = Math.floor((this.time % 1) * 60);
@@ -176,6 +195,9 @@ export class Environment {
     for (const n of NUM) this.cur[n] += (this.target[n] - this.cur[n]) * k;
 
     this.light(...this.sunAngles());
+    const L = this.atm.sunLight;
+    L.target.position.copy(pos);
+    L.position.copy(pos).addScaledVector(this.sunDir, 400);
     if (Math.abs(this.elev - this.bakeElev) > 5 || Math.abs(this.cur.dark - this.bakeDark) > 0.2) this.bake();
 
     const cp = camera.position;

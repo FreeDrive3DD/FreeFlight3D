@@ -5,7 +5,7 @@ const CHUNK = 2048, RADIUS = 4;
 const COLORS = [[0.78, 0.64, 0.40], [0.50, 0.55, 0.50], [0.34, 0.48, 0.20], [0.13, 0.26, 0.11], [0.30, 0.46, 0.22], [0.40, 0.40, 0.42], [0.55, 0.50, 0.35]];
 const mix = (c, i, t, tr, tg, tb) => { c[i] += (tr - c[i]) * t; c[i + 1] += (tg - c[i + 1]) * t; c[i + 2] += (tb - c[i + 2]) * t; };
 
-function shade(col, k, Wt, h, ny, jit, pad) {
+function shade(col, k, Wt, h, ny, jit, pad, river) {
   const c = [0, 0, 0];
   for (let t = 0; t < 7; t++) {
     const w = Wt[k * 7 + t];
@@ -19,6 +19,7 @@ function shade(col, k, Wt, h, ny, jit, pad) {
   mix(c, 0, Math.min(1, Math.max(0, (0.82 - ny) * 4)), 0.40, 0.37, 0.34);                  // steep slopes show rock
   if (h < 0) mix(c, 0, Math.min(1, 0.2 - h / 25), 0.10, 0.18, 0.22);                         // seabed
   else if (h < 8) mix(c, 0, (1 - h / 8) * 0.85, 0.80, 0.72, 0.50);                           // beaches
+  if (river > 0) mix(c, 0, Math.min(1, river * 1.4), 0.13, 0.27, 0.38);                      // rivers
   if (pad > 0) mix(c, 0, pad * 0.8, 0.42, 0.44, 0.38);                                       // airport ground
   col[k * 3] = c[0]; col[k * 3 + 1] = c[1]; col[k * 3 + 2] = c[2];
 }
@@ -35,7 +36,7 @@ function makeTrees(ox, oz, rnd, o) {
     const x = ox + rnd() * CHUNK, z = oz + rnd() * CHUNK, r = rnd();
     sample(x, z, o);
     const p = o.w[3] * 0.9 + o.w[2] * 0.06 + (o.h < 340 ? o.w[1] * 0.12 : 0);
-    if (r > p || o.h < 4 || o.pad > 0.02) continue;
+    if (r > p || o.h < 4 || o.pad > 0.02 || o.river > 0.05) continue;
     const h0 = o.h;
     if (Math.abs(sample(x + 10, z, o).h - h0) > 6 || Math.abs(sample(x, z + 10, o).h - h0) > 6) continue;
     const s = 0.7 + rnd() * 0.9;
@@ -58,7 +59,7 @@ function makeCity(ox, oz, rnd, o) {
     if (ix % 5 === 0 || iz % 5 === 0) continue;     // gaps form the street grid
     const x = ox + (ix + 0.5) * CELL, z = oz + (iz + 0.5) * CELL, r = rnd();
     sample(x, z, o);
-    if (o.w[5] < 0.7 || o.pad > 0.05 || o.h < 3 || r < 0.2) continue;
+    if (o.w[5] < 0.7 || o.pad > 0.05 || o.river > 0.05 || o.h < 3 || r < 0.2) continue;
     const H = 18 + r * r * 110 * (0.4 + o.w[5]);
     m.makeScale(40 + rnd() * 40, H, 40 + rnd() * 40).setPosition(x - ox, o.h - 1, z - oz);
     mesh.setMatrixAt(n, m);
@@ -117,13 +118,13 @@ export class Terrain {
     const old = this.chunks.get(key);
     if (old) this.remove(old);
     const ox = cx * CHUNK, oz = cz * CHUNK, ds = CHUNK / n, G = n + 3, V = n + 1;
-    const H = new Float32Array(G * G), Wt = new Float32Array(V * V * 7), PAD = new Float32Array(V * V);
+    const H = new Float32Array(G * G), Wt = new Float32Array(V * V * 7), PAD = new Float32Array(V * V), RIV = new Float32Array(V * V);
     const o = { h: 0, biome: 0, pad: 0, w: new Float32Array(7) };
 
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {     // one extra ring of heights for normals
       sample(ox + (i - 1) * ds, oz + (j - 1) * ds, o);
       H[j * G + i] = o.h;
-      if (i > 0 && i <= V && j > 0 && j <= V) { const k = (j - 1) * V + (i - 1); Wt.set(o.w, k * 7); PAD[k] = o.pad; }
+      if (i > 0 && i <= V && j > 0 && j <= V) { const k = (j - 1) * V + (i - 1); Wt.set(o.w, k * 7); PAD[k] = o.pad; RIV[k] = o.river; }
     }
 
     const col = new Float32Array(V * V * 3), nor = new Float32Array(V * V * 3);
@@ -132,7 +133,7 @@ export class Terrain {
       const k = cj * V + ci, p = (cj + 1) * G + ci + 1;
       const nx = H[p - 1] - H[p + 1], nz = H[p - G] - H[p + G], ny = 2 * ds, l = Math.hypot(nx, ny, nz);
       nor[k * 3] = nx / l; nor[k * 3 + 1] = ny / l; nor[k * 3 + 2] = nz / l;
-      shade(col, k, Wt, H[p], ny / l, rand(gx + ci, gz + cj), PAD[k]);
+      shade(col, k, Wt, H[p], ny / l, rand(gx + ci, gz + cj), PAD[k], RIV[k]);
     }
 
     // Grid with a skirt ring: outer vertices copy the edge but hang 90 m lower.
@@ -158,6 +159,7 @@ export class Terrain {
 
     const g = new THREE.Group(), mesh = new THREE.Mesh(geo, this.mat), extras = [];
     g.position.set(ox, 0, oz);
+    mesh.receiveShadow = true;
     g.add(mesh);
     if (decor) {     // trees and buildings only on nearer chunks
       const rnd = rng((cx * 73856093) ^ (cz * 19349663) ^ 0x9e3779b9);

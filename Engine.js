@@ -31,6 +31,12 @@ export class Engine {
   setQuality(name) {
     this.quality = QUALITY_PRESETS[name] ?? QUALITY_PRESETS[DEFAULT_QUALITY];
     this.bloom.enabled = this.quality.bloom;
+    const shadows = this.quality.shadow > 0;
+    if (this.renderer.shadowMap.enabled !== shadows) {
+      this.renderer.shadowMap.enabled = shadows;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });   // shaders must be rebuilt
+    }
     this.resize();
   }
 
