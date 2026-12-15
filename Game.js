@@ -5,6 +5,7 @@ import { Input } from '../controls/Input.js';
 import { CameraRig } from '../controls/CameraRig.js';
 import { createAirfield } from '../world/Airfield.js';
 import { Terrain } from '../world/Terrain.js';
+import { Roads } from '../world/Roads.js';
 import { Environment } from '../environment/Environment.js';
 import { Contrail } from '../environment/Contrail.js';
 import { RemotePlayers } from '../multiplayer/RemotePlayers.js';
@@ -30,6 +31,8 @@ export class Game {
   start({ aircraftId, name, airport = 0, net = null, session = null }) {
     const { scene, camera } = this.engine;
     this.terrain ??= new Terrain(scene);
+    this.roads ??= new Roads(scene);
+    this.roads.group.visible = true;
     this.airports ??= AIRPORTS.map(a => {
       const g = createAirfield().group;
       g.position.set(a.x, a.elev, a.z);
@@ -130,6 +133,7 @@ export class Game {
     this.contrail.dispose();
     this.model.dispose();
     this.terrain.group.visible = false;
+    this.roads.group.visible = false;
     this.env.end();
     this.airports.forEach(g => { g.visible = false; });
     camera.fov = 45; camera.near = 0.5; camera.up.set(0, 1, 0); camera.updateProjectionMatrix();
@@ -175,6 +179,8 @@ export class Game {
     m.update(dt, t, { throttle: fm.throttle, pitch: fm.ip.pitch, roll: fm.ip.roll, yaw: 0 });
 
     this.terrain.update(fm.pos);
+    this.terrain.setNight(this.env.night);
+    this.roads.update(dt, fm.pos, (this.terrain.radius + 0.5) * 2048);
     this.rig.update(dt, fm.pos, fm.quat);
     this.contrailTick(dt);
     if (this.net) this.netTick(dt, t);

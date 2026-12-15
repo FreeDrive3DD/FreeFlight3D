@@ -96,3 +96,23 @@ export const heightAt = (x, z) => sample(x, z, _o).h;
 export const biomeAt = (x, z) => BIOMES[sample(x, z, _o).biome];
 /** Solid surface for flight collision: terrain, or the sea surface at 0. */
 export const groundAt = (x, z) => Math.max(0, heightAt(x, z));
+
+// Roads: gently winding highways linking the airports. Roads.js builds the road meshes; trees and buildings keep clear of them.
+const LINKS = [[0, 1], [0, 2], [0, 3], [0, 4], [4, 1]];
+export const ROADS = LINKS.map(([i, j], k) => {
+  const a = AIRPORTS[i], b = AIRPORTS[j], dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
+  return { ax: a.x, az: a.z, ux: dx / len, uz: dz / len, len, ph: k * 1.7, start: 1900, end: len - 1900 };
+});
+const bend = (r, s) => 250 * Math.sin(s / 1500 + r.ph) * Math.min(1, s / 3000, (r.len - s) / 3000);
+/** World [x, z] of road r at distance s along its length. */
+export const roadPoint = (r, s) => { const w = bend(r, s); return [r.ax + r.ux * s - r.uz * w, r.az + r.uz * s + r.ux * w]; };
+/** Distance in metres from (x, z) to the nearest road. */
+export function roadDist(x, z) {
+  let best = Infinity;
+  for (const r of ROADS) {
+    const rx = x - r.ax, rz = z - r.az, s = rx * r.ux + rz * r.uz;
+    if (s < r.start || s > r.end) continue;
+    best = Math.min(best, Math.abs(-rx * r.uz + rz * r.ux - bend(r, s)));
+  }
+  return best;
+}

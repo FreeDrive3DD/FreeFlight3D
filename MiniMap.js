@@ -1,4 +1,4 @@
-import { sample } from '../world/WorldGen.js';
+import { sample, ROADS } from '../world/WorldGen.js';
 import { AIRPORTS } from '../config.js';
 
 const N = 160, HALF = 40000, VIEW = 200;
@@ -48,6 +48,10 @@ export class MiniMap {
     this.last = now;
     const g = this.ctx, px = x => (x + HALF) / (2 * HALF) * VIEW;
     g.drawImage(this.base, 0, 0, VIEW, VIEW);
+    g.strokeStyle = 'rgba(30,30,30,0.85)'; g.lineWidth = 1;   // roads
+    for (const r of ROADS) {
+      g.beginPath(); g.moveTo(px(r.ax), px(r.az)); g.lineTo(px(r.ax + r.ux * r.len), px(r.az + r.uz * r.len)); g.stroke();
+    }
     for (const a of AIRPORTS) {
       g.beginPath(); g.arc(px(a.x), px(a.z), 3.5, 0, Math.PI * 2);
       g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#0a1626'; g.lineWidth = 1.5; g.stroke();

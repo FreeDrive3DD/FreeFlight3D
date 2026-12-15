@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { sample, smoothstep, rand, rng } from './WorldGen.js';
+import { buildingTextures } from '../utils/textures.js';
+import { sample, smoothstep, rand, rng, roadDist } from './WorldGen.js';
 
 const CHUNK = 2048, RADIUS = 4;
 const COLORS = [[0.78, 0.64, 0.40], [0.50, 0.55, 0.50], [0.34, 0.48, 0.20], [0.13, 0.26, 0.11], [0.30, 0.46, 0.22], [0.40, 0.40, 0.42], [0.55, 0.50, 0.35]];
@@ -25,9 +26,19 @@ function shade(col, k, Wt, h, ny, jit, pad, river) {
 }
 
 const TREE = new THREE.ConeGeometry(5, 20, 6).translate(0, 10, 0);
-const BOX = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+// Four building heights. Window UVs are scaled to real size so the window grid never stretches.
+const HEIGHTS = [28, 55, 95, 150];
+function windowUVs(g, H) {
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    if (i >= 8 && i < 16) uv.setXY(i, 0.01, 0.01);   // roof and floor: plain facade colour
+    else uv.setXY(i, uv.getX(i) * 3.125, uv.getY(i) * H / 16);
+  }
+}
+const BLDG = HEIGHTS.map(H => { const g = new THREE.BoxGeometry(50, H, 50).translate(0, H / 2, 0); windowUVs(g, H); return g; });
+const WIN = buildingTextures();
 const TREE_MAT = new THREE.MeshStandardMaterial({ roughness: 0.9 });
-const BLDG_MAT = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.3 });
+const BLDG_MAT = new THREE.MeshStandardMaterial({ map: WIN.map, emissiveMap: WIN.emissive, emissive: 0xffd89a, emissiveIntensity: 0, roughness: 0.55, metalness: 0.3 });
 
 function makeTrees(ox, oz, rnd, o) {
   const mesh = new THREE.InstancedMesh(TREE, TREE_MAT, 420), m = new THREE.Matrix4(), c = new THREE.Color();
@@ -36,7 +47,7 @@ function makeTrees(ox, oz, rnd, o) {
     const x = ox + rnd() * CHUNK, z = oz + rnd() * CHUNK, r = rnd();
     sample(x, z, o);
     const p = o.w[3] * 0.9 + o.w[2] * 0.06 + (o.h < 340 ? o.w[1] * 0.12 : 0);
-    if (r > p || o.h < 4 || o.pad > 0.02 || o.river > 0.05) continue;
+    if (r > p || o.h < 4 || o.pad > 0.02 || o.river > 0.05 || roadDist(x, z) < 14) continue;
     const h0 = o.h;
     if (Math.abs(sample(x + 10, z, o).h - h0) > 6 || Math.abs(sample(x, z + 10, o).h - h0) > 6) continue;
     const s = 0.7 + rnd() * 0.9;
@@ -52,22 +63,20 @@ function makeCity(ox, oz, rnd, o) {
   const CELL = 96, N = Math.floor(CHUNK / CELL);
   let any = false;
   for (const [fx, fz] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) if (sample(ox + fx * CHUNK, oz + fz * CHUNK, o).w[5] > 0.05) any = true;
-  if (!any) return null;
-  const mesh = new THREE.InstancedMesh(BOX, BLDG_MAT, N * N), m = new THREE.Matrix4(), c = new THREE.Color();
-  let n = 0;
+  if (!any) return [];
+  const meshes = BLDG.map(g => new THREE.InstancedMesh(g, BLDG_MAT, N * N)), counts = [0, 0, 0, 0], m = new THREE.Matrix4(), c = new THREE.Color();
   for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
     if (ix % 5 === 0 || iz % 5 === 0) continue;     // gaps form the street grid
     const x = ox + (ix + 0.5) * CELL, z = oz + (iz + 0.5) * CELL, r = rnd();
     sample(x, z, o);
-    if (o.w[5] < 0.7 || o.pad > 0.05 || o.river > 0.05 || o.h < 3 || r < 0.2) continue;
-    const H = 18 + r * r * 110 * (0.4 + o.w[5]);
-    m.makeScale(40 + rnd() * 40, H, 40 + rnd() * 40).setPosition(x - ox, o.h - 1, z - oz);
-    mesh.setMatrixAt(n, m);
-    const g = 0.28 + rnd() * 0.25;
-    mesh.setColorAt(n++, c.setRGB(g, g * 1.02, g * 1.1));
+    if (o.w[5] < 0.7 || o.pad > 0.05 || o.river > 0.05 || o.h < 3 || r < 0.2 || roadDist(x, z) < 30) continue;
+    const k = Math.min(3, Math.floor(r * r * r * 5 * (0.5 + o.w[5])));   // mostly low-rise, a few towers
+    m.makeScale(0.8 + rnd() * 0.8, 1, 0.8 + rnd() * 0.8).setPosition(x - ox, o.h - 1, z - oz);
+    meshes[k].setMatrixAt(counts[k], m);
+    const g = 0.75 + rnd() * 0.25;
+    meshes[k].setColorAt(counts[k]++, c.setRGB(g, g, g * (0.95 + rnd() * 0.1)));
   }
-  mesh.count = n;
-  return mesh;
+  return meshes.filter((mesh, k) => { mesh.count = counts[k]; return counts[k] > 0; });
 }
 
 /** Streams 2 km terrain chunks around the player. Resolution drops with distance; skirts hide LOD seams. */
@@ -107,6 +116,9 @@ export class Terrain {
     const t0 = performance.now();
     for (const t of todo) { this.build(t); if (performance.now() - t0 > budgetMs) break; }
   }
+
+  /** Window lights: 0 by day, brighter at night. */
+  setNight(n) { BLDG_MAT.emissiveIntensity = n * 1.6; }
 
   remove(ch) {
     this.group.remove(ch.g);
@@ -163,7 +175,7 @@ export class Terrain {
     g.add(mesh);
     if (decor) {     // trees and buildings only on nearer chunks
       const rnd = rng((cx * 73856093) ^ (cz * 19349663) ^ 0x9e3779b9);
-      for (const m of [makeTrees(ox, oz, rnd, o), makeCity(ox, oz, rnd, o)]) if (m) { g.add(m); extras.push(m); }
+      for (const m of [makeTrees(ox, oz, rnd, o), ...makeCity(ox, oz, rnd, o)]) { g.add(m); extras.push(m); }
     }
     this.group.add(g);
     this.chunks.set(key, { g, mesh, n, decor, extras });

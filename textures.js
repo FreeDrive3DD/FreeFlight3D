@@ -53,3 +53,33 @@ export function cloudPuff() {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+/** Facade with window grid, and a matching texture of lit windows (shown at night). One tile = 16 m wide, 16 m tall (2 x 4 windows). */
+export function buildingTextures() {
+  const rects = [];
+  for (let r = 0; r < 4; r++) for (let q = 0; q < 2; q++) rects.push([q * 32 + 8, r * 16 + 4, 16, 8]);
+  const make = draw => {
+    const c = canvas(64), g = c.getContext('2d');
+    draw(g);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    return t;
+  };
+  return {
+    map: make(g => { g.fillStyle = '#c3c8d2'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#26323f'; rects.forEach(r => g.fillRect(...r)); }),
+    emissive: make(g => { g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#ffd89a'; rects.forEach(r => { if (Math.random() < 0.45) g.fillRect(...r); }); }),
+  };
+}
+
+/** Asphalt road with white edge lines and a yellow dashed centre line. Tiles along its length. */
+export function roadTexture() {
+  const c = canvas(32, 128), g = c.getContext('2d');
+  g.fillStyle = '#34363b'; g.fillRect(0, 0, 32, 128);
+  g.fillStyle = '#d8d8d8'; g.fillRect(1, 0, 2, 128); g.fillRect(29, 0, 2, 128);
+  g.fillStyle = '#e0b83a'; for (let y = 0; y < 128; y += 64) g.fillRect(15, y, 2, 32);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
