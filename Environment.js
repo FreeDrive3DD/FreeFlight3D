@@ -1,19 +1,20 @@
 import * as THREE from 'three';
 import { createClouds } from './Clouds.js';
 import { Precip } from './Precip.js';
+import { VolumeClouds } from './VolumeClouds.js';
 import { smoothstep, biomeAt } from '../world/WorldGen.js';
 
 const D2R = Math.PI / 180;
 const { Color } = THREE;
 
 export const WEATHER = {
-  clear:  { fog: 0.00035, sun: 1.0,  turb: 8,  rain: 0, snow: 0, dark: 0,    kind: 'scattered', count: 22 },
-  cloudy: { fog: 0.0005,  sun: 0.55, turb: 14, rain: 0, snow: 0, dark: 0.3,  kind: 'layered',   count: 60 },
-  rain:   { fog: 0.0011,  sun: 0.3,  turb: 22, rain: 1, snow: 0, dark: 0.65, kind: 'storm',     count: 26 },
-  snow:   { fog: 0.0014,  sun: 0.4,  turb: 18, rain: 0, snow: 1, dark: 0.4,  kind: 'layered',   count: 60 },
-  fog:    { fog: 0.0035,  sun: 0.35, turb: 12, rain: 0, snow: 0, dark: 0.15, kind: 'wispy',     count: 14 },
+  clear:  { fog: 0.00035, sun: 1.0,  turb: 8,  rain: 0, snow: 0, dark: 0, cov: 0.38, kind: 'scattered', count: 22 },
+  cloudy: { fog: 0.0005,  sun: 0.55, turb: 14, rain: 0, snow: 0, dark: 0.3, cov: 0.66, kind: 'layered',   count: 60 },
+  rain:   { fog: 0.0011,  sun: 0.3,  turb: 22, rain: 1, snow: 0, dark: 0.65, cov: 0.78, kind: 'storm',     count: 26 },
+  snow:   { fog: 0.0014,  sun: 0.4,  turb: 18, rain: 0, snow: 1, dark: 0.4, cov: 0.7, kind: 'layered',   count: 60 },
+  fog:    { fog: 0.0035,  sun: 0.35, turb: 12, rain: 0, snow: 0, dark: 0.15, cov: 0.28, kind: 'wispy',     count: 14 },
 };
-const NUM = ['fog', 'sun', 'turb', 'rain', 'snow', 'dark'];
+const NUM = ['fog', 'sun', 'turb', 'rain', 'snow', 'dark', 'cov'];
 const ORDER = Object.keys(WEATHER);
 const nums = w => Object.fromEntries(NUM.map(k => [k, WEATHER[w][k]]));
 const C = { day: new Color(0xb8cde0), dusk: new Color(0xc9a58f), night: new Color(0x070b14), grey: new Color(0x8a949e), mist: new Color(0xc4c8cc),
@@ -63,7 +64,13 @@ export class Environment {
     const L = this.atm.sunLight, sc = L.shadow.camera;   // a 240 m shadow box that follows the aircraft
     sc.left = sc.bottom = -120; sc.right = sc.top = 120; sc.near = 1; sc.far = 900;
     L.shadow.bias = -0.0005; L.shadow.normalBias = 0.4;
+
+    this.vol = new VolumeClouds(this.scene);
+    this.cloudMode = 'sprites'; this.cloudSteps = 14; this.cloudT = 0;
   }
+
+  /** 'sprites' (flat billboards, cheap) or 'volume' (ray-marched layer) with its step count. */
+  setCloudMode(mode, steps) { this.cloudMode = mode; this.cloudSteps = steps; }
 
   /** Shadow map size in pixels; 0 turns sun shadows off. Only active while flying. */
   setShadow(size) {
@@ -92,6 +99,7 @@ export class Environment {
     this.cur = nums('clear');
     this.scene.remove(this.hemi, this.moonLight, this.dome, this.stars, this.moonMesh);
     this.precip.group.visible = false;
+    this.vol.mesh.visible = false;
     for (const g of [this.clouds, ...this.fading]) if (g) { this.scene.remove(g.group); g.dispose(); }
     this.clouds = null; this.fading = [];
     this.menu.clouds.visible = true;
@@ -161,7 +169,7 @@ export class Environment {
     this.scene.fog.color.copy(f);
     this.scene.fog.density = cur.fog;
 
-    this.dome.material.opacity = menu ? 0 : Math.min(0.88, cur.dark * 1.4);
+    this.dome.material.opacity = menu ? 0 : Math.min(0.88, cur.dark * 1.4) * (this.cloudMode === 'volume' ? 0.35 : 1);
     this.dome.material.color.copy(_g);
     this.stars.material.opacity = night * (1 - Math.min(1, cur.dark * 1.5));
     this.stars.visible = this.stars.material.opacity > 0.01;
@@ -218,6 +226,18 @@ export class Environment {
       g.group.position.set(pos.x, 0, pos.z);
       return true;
     });
+
+    const volume = this.cloudMode === 'volume';
+    this.clouds.group.visible = !volume;
+    for (const g of this.fading) g.group.visible = !volume;
+    this.vol.mesh.visible = volume;
+    if (volume) {
+      this.cloudT += dt;
+      this.vol.update(camera, {
+        sunDir: this.elev > -3 ? this.sunDir : this.moonDir, coverage: this.cur.cov, time: this.cloudT, dark: this.cur.dark,
+        tint: _cl, sunI: this.atm.sunLight.intensity / 3, steps: this.cloudSteps,
+      });
+    }
 
     this.precip.update(dt, camera, vel, this.cur.rain, this.cur.snow);
   }

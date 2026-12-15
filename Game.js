@@ -92,7 +92,7 @@ export class Game {
     const { q, v } = this;
     if (!q) return;
     if (this.terrain) { this.terrain.radius = v.distance; this.terrain.detail = q.detail; this.terrain.decorRing = q.decorRing; }
-    if (this.env) { this.env.cloudScale = q.cloudScale; this.env.precip.density = q.density; this.env.setShadow(q.shadow); }
+    if (this.env) { this.env.cloudScale = q.cloudScale; this.env.precip.density = q.density; this.env.setShadow(q.shadow); this.env.setCloudMode(q.clouds, q.steps); }
   }
 
   joinNet(session) {
