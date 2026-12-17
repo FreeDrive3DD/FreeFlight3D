@@ -1,9 +1,9 @@
 {
-  "name": "freeflight3d-server",
-  "version": "0.1.0",
+  "name": "freeflight3d",
   "private": true,
+  "version": "0.1.0",
   "type": "module",
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "socket.io": "^4.7.5" },
-  "engines": { "node": ">=18" }
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
+  "dependencies": { "three": "^0.160.0", "socket.io-client": "^4.7.5" },
+  "devDependencies": { "vite": "^5.4.0" }
 }
